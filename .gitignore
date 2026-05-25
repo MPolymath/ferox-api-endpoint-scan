@@ -1,0 +1,15 @@
+output/
+results/
+reports/
+screenshots/
+ferox-api-results-*/
+*.log
+*.json
+*.csv
+*.html
+.env
+*.key
+*.pem
+*.p12
+*.pcap
+*.pcapng
