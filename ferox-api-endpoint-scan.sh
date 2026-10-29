@@ -25,7 +25,12 @@
 #
 #   --threads <number>         Feroxbuster threads. Overrides profile.
 #
-#   --wordlists <paths>        One, two, or three comma-separated wordlist paths. 
+#   --proxy <url>              Route feroxbuster through a proxy.
+#                              Example: socks5://127.0.0.1:9050
+#                              Useful through pivots where LD_PRELOAD-based
+#                              proxychains interception is unreliable.
+#
+#   --wordlists <paths>        One, two, or three comma-separated wordlist paths.
 #
 #   -h, --help                 Show help.
 
@@ -38,6 +43,7 @@ SCHEME="http"
 PROFILE="balanced"
 THREADS=""
 USER_WORDLIST_SPEC=""
+PROXY_URL=""
 
 DEPTH="1"
 DEPTH="1"
@@ -144,6 +150,12 @@ Options:
 
       If any default wordlist is missing, the script asks you to provide one, two, or three wordlists manually.
 
+  --proxy <url>
+      Route feroxbuster through a proxy.
+      Example: --proxy socks5://127.0.0.1:9050
+      Useful through pivots where proxychains LD_PRELOAD
+      interception is unreliable.
+
   -h, --help
       Show this help message.
 
@@ -155,6 +167,8 @@ Examples:
   $0 -t 192.168.129.21,192.168.129.22 -p 8000,8001 --scheme both
 
   $0 -t 192.168.129.21 -p 8000 --wordlists /tmp/api.txt,/tmp/llm.txt
+
+  $0 -t 192.168.129.21 -p 8000 --proxy socks5://127.0.0.1:9050
 
 Output:
   The script creates:
@@ -420,6 +434,13 @@ run_ferox_scan() {
     local wordlist="$2"
     local raw_file="$3"
 
+    # Native feroxbuster proxy (--proxy). More reliable than relying on
+    # proxychains LD_PRELOAD, which can miss connections in async Rust runtimes.
+    local proxy_args=()
+    if [[ -n "$PROXY_URL" ]]; then
+        proxy_args+=(--proxy "$PROXY_URL")
+    fi
+
     feroxbuster \
         --url "$url" \
         -w "$wordlist" \
@@ -429,6 +450,7 @@ run_ferox_scan() {
         -k \
         --no-state \
         --dont-extract-links \
+        "${proxy_args[@]}" \
         > "$raw_file" 2>&1 || true
 }
 
@@ -460,6 +482,7 @@ $(printf '  - %s\n' "${WORDLISTS[@]}")
 Profile: $PROFILE
 Threads: $THREADS
 Depth: $DEPTH
+Proxy: ${PROXY_URL:-none}
 
 EOF
 
@@ -542,6 +565,16 @@ while [[ $# -gt 0 ]]; do
 
         --wordlists=*)
             USER_WORDLIST_SPEC="${1#*=}"
+            shift
+            ;;
+
+        --proxy)
+            PROXY_URL="${2:-}"
+            shift 2
+            ;;
+
+        --proxy=*)
+            PROXY_URL="${1#*=}"
             shift
             ;;
 
